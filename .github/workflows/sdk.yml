@@ -1,0 +1,27 @@
+name: sdk
+
+# Builds the real helper. It runs only when the repository variable NDI_SDK_DIR names the SDK
+# folder on the runner. The SDK is not in this repository. This makes no release.
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build with the SDK (${{ matrix.os }})
+    if: ${{ vars.NDI_SDK_DIR != '' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    env:
+      NDI_SDK_DIR: ${{ vars.NDI_SDK_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --parallel
