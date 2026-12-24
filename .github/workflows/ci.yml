@@ -1,0 +1,37 @@
+name: ci
+
+# Builds and tests with the fake NDI runtime. No job here needs the NDI SDK, and none makes a
+# release.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos, os: macos-latest }
+          - { name: windows, os: windows-latest }
+          # Not a target. It is here for the sanitizers.
+          - { name: linux sanitizers, os: ubuntu-latest, options: -DSANITIZE=ON }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPython3_FIND_STRATEGY=LOCATION ${{ matrix.options }}
+      - run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release -j 4 --output-on-failure --no-tests=error -V
