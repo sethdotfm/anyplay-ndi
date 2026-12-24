@@ -31,5 +31,5 @@ class SharedMemory {
     std::string name_;
     uint8_t* data_;
     uint64_t size_;
-    void* handle_;  // Windows only.
+    [[maybe_unused]] void* handle_;  // Windows only.
 };

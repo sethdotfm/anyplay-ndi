@@ -271,18 +271,20 @@ class Protocol(unittest.TestCase):
             self.assertFalse(shm_exists(name))
 
     def test_a_closed_stdout_ends_the_helper(self):
-        # The parent died and something else keeps stdin open.
-        h = Helper()
-        self.addCleanup(h.stop)
-        h.wait("hello")
-        h.process.stdin.write(b'{"type":"open_source","name":"STUDIO-PC (Bars)","bandwidth":"highest"}\n')
-        h.process.stdin.flush()
-        opened = h.wait("opened")
-        # Only closing the last handle breaks the pipe, and the reader thread sits in it.
-        if WINDOWS:
-            self.skipTest("Python cannot close a pipe that another thread reads on Windows")
-        os.dup2(os.open(os.devnull, os.O_RDONLY), h.process.stdout.fileno())
-        self.assertEqual(h.process.wait(WAIT), 1)
+        # AnyPlay died and something else keeps stdin open. No reader thread here: the pipe must
+        # close while nothing reads it.
+        process = subprocess.Popen([HELPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL)
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        self.addCleanup(process.stdin.close)
+        process.stdin.write(b'{"type":"open_source","name":"STUDIO-PC (Bars)"}\n')
+        process.stdin.flush()
+        self.assertEqual(json.loads(process.stdout.readline())["type"], "hello")
+        opened = json.loads(process.stdout.readline())
+        self.assertEqual(opened["type"], "opened")
+        process.stdout.close()
+        self.assertEqual(process.wait(WAIT), 1)
         self.assertFalse(shm_exists(opened["shm"]["name"]))
 
     # Open and close
